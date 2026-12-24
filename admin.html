@@ -2231,6 +2231,47 @@ function cancelInfo(o) {
   const past = pastCancels(o);
   return own + (past.length ? `<div class="cx-box warn"><b>⚠ رقم التليفون ده عليه ${past.length === 1 ? 'طلب' : past.length + ' طلبات'} اتلغى قبل كدا</b>${past.map(x => `<span><span class="en">${esc(x.code)}</span> · ${esc(x.customer_name)} · اتلغى ${fmtDate(cxAt(x))} ${x.cancelled_by === 'customer' ? '(من العميل)' : '(من عندنا)'}${cancelWhy(x) ? ` · ${esc(cancelWhy(x))}` : ''}</span>`).join('')}</div>` : '');
 }
+/* ---------- رسالة الاستلام / الشحن ---------- */
+const ORDER_SIGN = 'شكرًا لثقتك في DAQQA 🤎\nYour Time. Your Statement.';
+const ORDER_MSGS = {
+  received: { label: 'مسدج استلام', text: code => `أهلاً بحضرتك من DAQQA – دقّة ⌚
+بنأكد لحضرتك إننا استلمنا الأوردر الخاص بحضرتك، وجاري تجهيزه بكل عناية.
+قبل شحن الأوردر، هنتواصل مع حضرتك لتأكيد الشحن.
+رقم الأوردر: #${code}
+${ORDER_SIGN}` },
+  shipping: { label: 'مسدج شحن', text: code => `أهلاً بحضرتك من DAQQA – دقّة ⌚
+بنبلغ حضرتك إن الأوردر الخاص بحضرتك أصبح جاهزًا للشحن.
+لتأكيد الشحن، برجاء إرسال رسالة بتأكيد استلام الأوردر.
+رقم الأوردر: #${code}
+${ORDER_SIGN}` }
+};
+function orderMsgBox(o, type) {
+  const t = ORDER_MSGS[type], m = document.createElement('div'); m.className = 'fin-m';
+  m.innerHTML = `<div class="fin-box"><h3>${t.label} <span class="en">${esc(o.code)}</span></h3>
+    <p class="fsub">${esc(o.customer_name)} · <span class="en" dir="ltr">${esc(o.phone)}</span></p>
+    <div class="field"><textarea class="input" rows="10" dir="rtl" style="line-height:1.8">${esc(t.text(o.code))}</textarea></div>
+    <div class="fin-acts"><button class="btn btn-amber" type="button" data-send>إرسال واتساب</button><button class="btn btn-ghost" type="button" data-copy>نسخ</button><button class="btn btn-ghost" type="button" data-later>إغلاق</button></div></div>`;
+  document.body.appendChild(m);
+  const area = m.querySelector('textarea');
+  m.onclick = async e => {
+    if (e.target === m || e.target.closest('[data-later]')) return m.remove();
+    if (e.target.closest('[data-send]')) {
+      const wa = o.phone.replace(/\D/g, '').replace(/^0/, '20');
+      window.open(`https://wa.me/${wa}?text=${encodeURIComponent(area.value)}`, '_blank', 'noopener');
+    }
+    if (e.target.closest('[data-copy]')) {
+      try { await navigator.clipboard.writeText(area.value); } catch (err) { area.select(); document.execCommand('copy'); }
+      toast('اتنسخت ✓', 'ok');
+    }
+  };
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-omsg]');
+  if (!b) return;
+  const o = orders.find(x => x.id === +b.dataset.id);
+  if (o) orderMsgBox(o, b.dataset.omsg);
+});
+
 function orderHTML(o) {
   const wa = o.phone.replace(/\D/g, '').replace(/^0/, '20');
   const msg = encodeURIComponent(`أهلاً ${o.customer_name}\nمعاك DAQQA بخصوص طلبك ${o.code} بإجمالي ${money(o.total)}.\nممكن نأكد العنوان: ${o.city} - ${o.address}؟`);
@@ -2256,6 +2297,8 @@ function orderHTML(o) {
         <div class="field"><label>ملاحظة داخلية</label><textarea class="input" rows="2" data-note="${o.id}" placeholder="مش بتظهر للعميل">${esc(o.admin_note || '')}</textarea></div>
         <div class="acts">
           <a class="btn btn-sm btn-amber" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${msg}">واتساب</a>
+          <button class="btn btn-sm btn-ghost" data-omsg="received" data-id="${o.id}">مسدج استلام</button>
+          <button class="btn btn-sm btn-ghost" data-omsg="shipping" data-id="${o.id}">مسدج شحن</button>
           <a class="btn btn-sm btn-ghost" href="tel:${esc(o.phone)}">اتصال</a>
           <button class="btn btn-sm btn-ghost" data-oedit="${o.id}">تعديل البيانات</button>${o.shop_order_items.some(i => (i.options || []).length) ? `<button class="btn btn-sm btn-ghost" data-oopts="${o.id}">تعديل الاختيارات</button>` : ''}
           <button class="btn btn-sm btn-ghost" data-fin="${o.id}">التكاليف</button>
