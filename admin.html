@@ -2257,7 +2257,9 @@ function orderMsgBox(o, type) {
     if (e.target === m || e.target.closest('[data-later]')) return m.remove();
     if (e.target.closest('[data-send]')) {
       const wa = o.phone.replace(/\D/g, '').replace(/^0/, '20');
-      window.open(`https://wa.me/${wa}?text=${encodeURIComponent(area.value)}`, '_blank', 'noopener');
+      // wa.me's redirect can break emojis, so open WhatsApp's send page directly
+      const host = /Android|iPhone|iPad/i.test(navigator.userAgent) ? 'api.whatsapp.com' : 'web.whatsapp.com';
+      window.open(`https://${host}/send?phone=${wa}&text=${encodeURIComponent(area.value)}`, '_blank', 'noopener');
     }
     if (e.target.closest('[data-copy]')) {
       try { await navigator.clipboard.writeText(area.value); } catch (err) { area.select(); document.execCommand('copy'); }
